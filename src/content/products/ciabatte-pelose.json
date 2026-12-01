@@ -1,0 +1,14 @@
+{
+  "name": "Ciabatte pelose",
+  "category": "accessori",
+  "images": [
+    "/images/products/1.webp",
+    "/images/products/a.webp",
+    "/images/products/b.webp",
+    "/images/products/d.webp"
+  ],
+  "sizes": "36/37 - 38/39 - 40/41",
+  "price": 14.99,
+  "badge": "BEST SELLER",
+  "badgeType": "outline"
+}
