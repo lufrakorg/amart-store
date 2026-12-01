@@ -1,0 +1,10 @@
+{
+  "name": "Chiodo in denim",
+  "category": "giacche",
+  "images": [
+    "/images/products/18.webp",
+    "/images/products/17.webp"
+  ],
+  "sizes": "Taglia unica",
+  "price": 49.99
+}

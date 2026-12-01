@@ -1,0 +1,12 @@
+{
+  "name": "Cardigan in maglia con colletto denim",
+  "category": "maglie",
+  "images": [
+    "/images/products/27.webp",
+    "/images/products/28.webp"
+  ],
+  "sizes": "Taglia unica",
+  "price": 39.99,
+  "badge": "Novità",
+  "badgeType": "default"
+}

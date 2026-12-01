@@ -1,0 +1,11 @@
+{
+  "name": "Giacca cardigan lunga in denim e maglia",
+  "category": "maglie",
+  "images": [
+    "/images/products/25.webp"
+  ],
+  "sizes": "Taglia unica",
+  "price": 59.99,
+  "badge": "Novità",
+  "badgeType": "default"
+}

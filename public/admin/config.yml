@@ -2,8 +2,22 @@ backend:
   name: git-gateway
   branch: master
 
+# local_backend: true
+locale: 'it'
+
 media_folder: "public/images/products"
 public_folder: "/images/products"
+
+max_file_size: 15000000
+
+media_processing:
+  enabled: true
+  format:
+    enabled: true
+    default: webp
+  quality: 82
+  width: 1200
+  height: null
 
 collections:
   - name: "products"
@@ -26,8 +40,14 @@ collections:
           - { label: "Abiti", value: "abiti" }
           - { label: "Giacche", value: "giacche" }
           - { label: "Accessori", value: "accessori" }
-      - { label: "Immagine", name: "image", widget: "image" }
-      - { label: "Taglie (es. S, M, L)", name: "sizes", widget: "string" }
+      - label: "Foto"
+        name: "images"
+        widget: "list"
+        label_singular: "foto"
+        default: [""]
+        hint: "Aggiungi le foto del prodotto. Se inserisci 1 sola foto verrà mostrata solo quella; se ne inserisci 2 o più, la card del prodotto attiverà lo scorrimento automatico."
+        field: { label: "Foto", name: "image", widget: "image" }
+      - { label: "Taglie (es. S, M, L)", name: "sizes", widget: "string", required: false }
       - {
           label: "Prezzo",
           name: "price",
@@ -44,3 +64,34 @@ collections:
         options:
           - { label: "Blu", value: "default" }
           - { label: "Oro", value: "outline" }
+
+  - name: "lookbook"
+    label: "Lookbook"
+    delete: false
+    files:
+      - name: "lookbook_settings"
+        label: "Card dei Look"
+        file: "src/content/lookbook/lookbook.json"
+        format: "json"
+        extension: "json"
+        fields:
+          - label: "Card dei Look"
+            name: "items"
+            widget: "list"
+            summary: "{{fields.title}}"
+            fields:
+              - { label: "Titolo Look", name: "title", widget: "string", hint: "Titolo o descrizione del look (prima slide)" }
+              - { label: "Foto Look", name: "image", widget: "image", hint: "Prima foto del look (parte dello slideshow)" }
+              - label: "Altre Foto e Titoli (Slideshow)"
+                name: "slides"
+                widget: "list"
+                required: false
+                hint: "Aggiungi altre foto e titoli per questo look: scorreranno automaticamente dopo la prima"
+                summary: "{{fields.title}}"
+                fields:
+                  - { label: "Foto", name: "image", widget: "image" }
+                  - { label: "Titolo", name: "title", widget: "string" }
+
+
+
+

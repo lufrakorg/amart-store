@@ -1,0 +1,24 @@
+{
+  "items": [
+    {
+      "title": "Eleganza Naturale",
+      "image": "/images/lookbook/01-verde.webp",
+      "slides": []
+    },
+    {
+      "title": "Sogno Mediterraneo",
+      "image": "/images/lookbook/02-blu.webp",
+      "slides": []
+    },
+    {
+      "title": "Bohème Paisley",
+      "image": "/images/lookbook/03-fucsia.webp",
+      "slides": []
+    },
+    {
+      "title": "Spirito Nomade",
+      "image": "/images/lookbook/04-nero.webp",
+      "slides": []
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /* ============================================================
-   DIVA STORE — Global Styles & High-Performance Animations
+   AMART STORE — Global Styles & High-Performance Animations
    ============================================================ */
 
 @layer base {
@@ -88,7 +88,7 @@
 }
 
 .animate-featured-scroll {
-    animation: scrollTrack 36s linear infinite;
+    animation: scrollTrack 28s linear infinite;
     will-change: transform;
 }
 
@@ -122,6 +122,7 @@
     0% {
         transform: translateX(-100%) rotate(25deg);
     }
+
     100% {
         transform: translateX(250%) rotate(25deg);
     }
@@ -139,12 +140,10 @@
     left: -50%;
     width: 60%;
     height: 200%;
-    background: linear-gradient(
-        to right,
-        rgba(255, 255, 255, 0) 0%,
-        rgba(255, 255, 255, 0.28) 50%,
-        rgba(255, 255, 255, 0) 100%
-    );
+    background: linear-gradient(to right,
+            rgba(255, 255, 255, 0) 0%,
+            rgba(255, 255, 255, 0.28) 50%,
+            rgba(255, 255, 255, 0) 100%);
     transform: translateX(-100%) rotate(25deg);
     pointer-events: none;
 }
@@ -156,10 +155,13 @@
 
 /* ── Subtle ambient orb rotation ── */
 @keyframes orbPulse {
-    0%, 100% {
+
+    0%,
+    100% {
         transform: scale(1) translate(0, 0);
         opacity: 0.35;
     }
+
     50% {
         transform: scale(1.12) translate(10px, -10px);
         opacity: 0.55;
@@ -275,6 +277,60 @@
         transform: translateY(0) !important;
     }
 
+    /* ── Product Lightbox Modal ── */
+    #product-lightbox {
+        transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        scrollbar-width: none !important;
+        -ms-overflow-style: none !important;
+    }
+    #product-lightbox::-webkit-scrollbar {
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+    }
+
+    #product-lightbox.is-open {
+        opacity: 1 !important;
+        pointer-events: auto !important;
+    }
+
+    #product-lightbox .lightbox-dialog {
+        transform: translateY(16px);
+        opacity: 0;
+        transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+        scrollbar-width: none !important;
+        -ms-overflow-style: none !important;
+    }
+    #product-lightbox .lightbox-dialog::-webkit-scrollbar {
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+    }
+
+    #product-lightbox.is-open .lightbox-dialog {
+        transform: none;
+        opacity: 1;
+    }
+
+    /* Nasconde la barra di scorrimento sotto le miniature del lightbox */
+    .lightbox-thumbs {
+        -ms-overflow-style: none !important;
+        scrollbar-width: none !important;
+    }
+    .lightbox-thumbs::-webkit-scrollbar {
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+    }
+
+    /* Nasconde la barra di navigazione mobile quando il lightbox è aperto */
+    body.lightbox-open #bottom-bar {
+        opacity: 0 !important;
+        pointer-events: none !important;
+        transform: translate(-50%, 24px) !important;
+        visibility: hidden !important;
+    }
+
     /* ── Store status dot ── */
     .status-dot {
         @apply inline-block w-2 h-2 rounded-full flex-shrink-0;
@@ -333,59 +389,47 @@
     /* ── Mobile Filter Bar Scroll Fades & Alpha Mask ── */
     @media (max-width: 767px) {
         #filter-tabs {
-            -webkit-mask-image: linear-gradient(
-                to right,
-                black 0%,
-                black calc(100% - 44px),
-                rgba(0, 0, 0, 0.45) calc(100% - 20px),
-                transparent 100%
-            );
-            mask-image: linear-gradient(
-                to right,
-                black 0%,
-                black calc(100% - 44px),
-                rgba(0, 0, 0, 0.45) calc(100% - 20px),
-                transparent 100%
-            );
+            -webkit-mask-image: linear-gradient(to right,
+                    black 0%,
+                    black calc(100% - 44px),
+                    rgba(0, 0, 0, 0.45) calc(100% - 20px),
+                    transparent 100%);
+            mask-image: linear-gradient(to right,
+                    black 0%,
+                    black calc(100% - 44px),
+                    rgba(0, 0, 0, 0.45) calc(100% - 20px),
+                    transparent 100%);
             transition: -webkit-mask-image 0.25s ease, mask-image 0.25s ease;
         }
 
         #filter-tabs.fade-both {
-            -webkit-mask-image: linear-gradient(
-                to right,
-                transparent 0%,
-                rgba(0, 0, 0, 0.45) 12px,
-                black 24px,
-                black calc(100% - 44px),
-                rgba(0, 0, 0, 0.45) calc(100% - 20px),
-                transparent 100%
-            );
-            mask-image: linear-gradient(
-                to right,
-                transparent 0%,
-                rgba(0, 0, 0, 0.45) 12px,
-                black 24px,
-                black calc(100% - 44px),
-                rgba(0, 0, 0, 0.45) calc(100% - 20px),
-                transparent 100%
-            );
+            -webkit-mask-image: linear-gradient(to right,
+                    transparent 0%,
+                    rgba(0, 0, 0, 0.45) 12px,
+                    black 24px,
+                    black calc(100% - 44px),
+                    rgba(0, 0, 0, 0.45) calc(100% - 20px),
+                    transparent 100%);
+            mask-image: linear-gradient(to right,
+                    transparent 0%,
+                    rgba(0, 0, 0, 0.45) 12px,
+                    black 24px,
+                    black calc(100% - 44px),
+                    rgba(0, 0, 0, 0.45) calc(100% - 20px),
+                    transparent 100%);
         }
 
         #filter-tabs.fade-left {
-            -webkit-mask-image: linear-gradient(
-                to right,
-                transparent 0%,
-                rgba(0, 0, 0, 0.45) 12px,
-                black 24px,
-                black 100%
-            );
-            mask-image: linear-gradient(
-                to right,
-                transparent 0%,
-                rgba(0, 0, 0, 0.45) 12px,
-                black 24px,
-                black 100%
-            );
+            -webkit-mask-image: linear-gradient(to right,
+                    transparent 0%,
+                    rgba(0, 0, 0, 0.45) 12px,
+                    black 24px,
+                    black 100%);
+            mask-image: linear-gradient(to right,
+                    transparent 0%,
+                    rgba(0, 0, 0, 0.45) 12px,
+                    black 24px,
+                    black 100%);
         }
 
         #filter-tabs.fade-none {
@@ -395,24 +439,20 @@
     }
 
     .filter-fade-left {
-        background: linear-gradient(
-            to right,
-            #ffffff 0%,
-            rgba(255, 255, 255, 0.75) 14px,
-            rgba(255, 255, 255, 0) 100%
-        );
+        background: linear-gradient(to right,
+                #ffffff 0%,
+                rgba(255, 255, 255, 0.75) 14px,
+                rgba(255, 255, 255, 0) 100%);
         border-top-left-radius: 9999px;
         border-bottom-left-radius: 9999px;
     }
 
     .filter-fade-right {
-        background: linear-gradient(
-            to left,
-            #ffffff 0%,
-            #ffffff 10px,
-            rgba(255, 255, 255, 0.7) 24px,
-            rgba(255, 255, 255, 0) 100%
-        );
+        background: linear-gradient(to left,
+                #ffffff 0%,
+                #ffffff 10px,
+                rgba(255, 255, 255, 0.7) 24px,
+                rgba(255, 255, 255, 0) 100%);
         border-top-right-radius: 9999px;
         border-bottom-right-radius: 9999px;
     }
@@ -482,6 +522,7 @@
 }
 
 @keyframes dotPulse {
+
     0%,
     100% {
         opacity: 1;
@@ -523,23 +564,6 @@
     cursor: pointer;
 }
 
-/* Image */
-.lookbook-editorial-inner img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-    transition:
-        transform 0.8s cubic-bezier(0.25, 1, 0.5, 1),
-        filter 0.8s cubic-bezier(0.25, 1, 0.5, 1);
-    will-change: transform, filter;
-}
-
-.lookbook-editorial-inner.group:hover img {
-    transform: scale(1.055);
-    filter: brightness(0.88);
-}
-
 /* Full overlay */
 .lookbook-editorial-overlay {
     position: absolute;
@@ -548,12 +572,10 @@
     flex-direction: column;
     justify-content: flex-end;
     padding: 22px 20px 20px;
-    background: linear-gradient(
-        to bottom,
-        rgba(11, 19, 38, 0) 0%,
-        rgba(11, 19, 38, 0.04) 40%,
-        rgba(11, 19, 38, 0.72) 100%
-    );
+    background: linear-gradient(to bottom,
+            rgba(11, 19, 38, 0) 0%,
+            rgba(11, 19, 38, 0.04) 40%,
+            rgba(11, 19, 38, 0.72) 100%);
 }
 
 /* Bottom: subtitle + title + animated line */
@@ -614,6 +636,67 @@
     width: 36px;
 }
 
+/* ── Lookbook Multi-slide Styles ── */
+.lookbook-slides-wrapper {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+.lookbook-slide-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    transition:
+        opacity 0.85s cubic-bezier(0.4, 0, 0.2, 1),
+        transform 0.85s cubic-bezier(0.25, 1, 0.5, 1),
+        filter 0.85s cubic-bezier(0.25, 1, 0.5, 1);
+    will-change: opacity, transform, filter;
+}
+
+.lookbook-editorial-inner.group:hover .lookbook-slide-img {
+    transform: scale(1.055);
+    filter: brightness(0.88);
+}
+
+.lookbook-card.group:active .lookbook-slide-img {
+    transform: scale(1.04);
+}
+
+.lookbook-slide-pip {
+    cursor: pointer;
+    border: none;
+    padding: 0;
+}
+
+.lookbook-slide-pip.active {
+    background-color: #c5a059 !important;
+}
+
+.lookbook-desc-slide {
+    transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lookbook-desc-slide.active {
+    opacity: 1;
+    transform: translateY(0);
+    position: relative;
+    pointer-events: auto;
+}
+
+.lookbook-desc-slide:not(.active) {
+    opacity: 0;
+    transform: translateY(6px);
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
 /* ── Lookbook desktop text block (zone 5) ── */
 .lookbook-editorial-text-block {
     background: linear-gradient(135deg, #1b2e50 0%, #0e1e38 100%);
@@ -635,11 +718,9 @@
     width: 200px;
     height: 200px;
     border-radius: 50%;
-    background: radial-gradient(
-        circle,
-        rgba(197, 160, 89, 0.12) 0%,
-        transparent 70%
-    );
+    background: radial-gradient(circle,
+            rgba(197, 160, 89, 0.12) 0%,
+            transparent 70%);
     pointer-events: none;
 }
 
@@ -710,5 +791,16 @@
 
     ::-webkit-scrollbar-thumb:hover {
         background: #c5a059;
+    }
+}
+
+/* ── Reduced Motion Accessibility ── */
+@media (prefers-reduced-motion: reduce) {
+    .animate-marquee,
+    .animate-reviews-scroll,
+    .animate-featured-scroll,
+    .animate-orb-pulse,
+    .btn-shimmer::after {
+        animation: none !important;
     }
 }

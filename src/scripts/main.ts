@@ -8,11 +8,14 @@ import {
 const WHATSAPP = "393472662754";
 
 // ── Utils ──────────────────────────────────────────────
-const $ = (sel: string, ctx: ParentNode = document) =>
-  ctx.querySelector<HTMLElement>(sel);
-const $$ = (sel: string, ctx: ParentNode = document) => [
-  ...ctx.querySelectorAll<HTMLElement>(sel),
-];
+const $ = <T extends HTMLElement = HTMLElement>(
+  sel: string,
+  ctx: ParentNode = document,
+) => ctx.querySelector<T>(sel);
+const $$ = <T extends HTMLElement = HTMLElement>(
+  sel: string,
+  ctx: ParentNode = document,
+): T[] => Array.from(ctx.querySelectorAll<T>(sel));
 
 // ── State ──────────────────────────────────────────────
 let currentLang: Lang = "it";
@@ -23,7 +26,7 @@ export function detectLanguage(): Lang {
   try {
     const saved = localStorage.getItem("amart_user_lang") as Lang | null;
     if (saved === "it" || saved === "en") return saved;
-  } catch {}
+  } catch { }
 
   // 2. Check if device is smartphone / mobile
   const isMobile =
@@ -49,11 +52,25 @@ export function detectLanguage(): Lang {
   return "it";
 }
 
+function translateBadge(origBadge: string, lang: Lang): string {
+  const lower = origBadge.toLowerCase();
+  if (lower.includes("novit")) {
+    return translations[lang]["badge.new"] || origBadge;
+  }
+  if (lower.includes("continuat")) {
+    return translations[lang]["badge.classic"] || origBadge;
+  }
+  if (lower.includes("must have")) {
+    return translations[lang]["badge.musthave"] || origBadge;
+  }
+  return origBadge;
+}
+
 export function setLanguage(lang: Lang, animate = true): void {
   currentLang = lang;
   try {
     localStorage.setItem("amart_user_lang", lang);
-  } catch {}
+  } catch { }
 
   document.documentElement.lang = lang;
 
@@ -100,7 +117,7 @@ export function setLanguage(lang: Lang, animate = true): void {
     if (catEl && catEl.dataset.category) {
       const catKey = `category.${catEl.dataset.category}`;
       if (translations[lang][catKey]) {
-        catEl.textContent = translations[lang][catKey];
+        catEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-gold inline-block"></span> ${translations[lang][catKey]}`;
       }
     }
 
@@ -108,13 +125,7 @@ export function setLanguage(lang: Lang, animate = true): void {
     if (badgeEl) {
       const origBadge =
         badgeEl.dataset.origBadge || badgeEl.textContent?.trim() || "";
-      if (origBadge.toLowerCase().includes("novit")) {
-        badgeEl.textContent = translations[lang]["badge.new"];
-      } else if (origBadge.toLowerCase().includes("continuat")) {
-        badgeEl.textContent = translations[lang]["badge.classic"];
-      } else if (origBadge.toLowerCase().includes("must have")) {
-        badgeEl.textContent = translations[lang]["badge.musthave"];
-      }
+      badgeEl.textContent = translateBadge(origBadge, lang);
     }
   });
 
@@ -501,8 +512,8 @@ function initProductFilter(): void {
         "col-span-full py-16 text-center flex flex-col items-center justify-center gap-4 bg-white/60 backdrop-blur-sm border border-gold/25 rounded-3xl p-8 shadow-sm fade-in is-visible";
       empty.innerHTML = `
         <div class="w-12 h-12 rounded-full bg-gold/15 text-gold-dark flex items-center justify-center text-xl">✨</div>
-        <p class="text-[0.85rem] font-medium text-slate-600 max-w-sm">${translations[currentLang]["collezione.empty_state"]}</p>
-        <button type="button" class="reset-filter-btn px-6 py-2.5 bg-navy text-white text-[0.72rem] font-bold tracking-[0.1em] uppercase rounded-full shadow-sm hover:bg-navy-light hover:scale-105 transition-all cursor-pointer">
+        <p class="text-[0.85rem] font-medium text-slate-600 max-w-sm" data-i18n="collezione.empty_state">${translations[currentLang]["collezione.empty_state"]}</p>
+        <button type="button" class="reset-filter-btn px-6 py-2.5 bg-navy text-white text-[0.72rem] font-bold tracking-[0.1em] uppercase rounded-full shadow-sm hover:bg-navy-light hover:scale-105 transition-all cursor-pointer" data-i18n="collezione.reset_filter">
           ${translations[currentLang]["collezione.reset_filter"] || "Mostra tutti i capi"}
         </button>
       `;
@@ -674,6 +685,546 @@ function initFeaturedScrollPause(): void {
   );
 }
 
+// ── Product Multi-Image Synchronized Auto-Sliders ──────
+function initProductSliders(): void {
+  const sliderContainers = $$<HTMLElement>(
+    '[data-product-slider="true"], [data-product-slider]',
+  );
+  if (!sliderContainers.length) return;
+
+  const prefersReducedMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
+
+  interface ProductSliderInstance {
+    container: HTMLElement;
+    isHovered: () => boolean;
+    isVisible: () => boolean;
+    setVisible: (v: boolean) => void;
+    nextSlide: () => void;
+  }
+
+  const activeSliders: ProductSliderInstance[] = [];
+  let sharedTimer: ReturnType<typeof setInterval> | null = null;
+  const INTERVAL_MS = 2800;
+
+  function stepAllProductSliders(): void {
+    if (prefersReducedMotion) return;
+    activeSliders.forEach((instance) => {
+      if (
+        !instance.isHovered() &&
+        instance.isVisible() &&
+        instance.container.offsetParent !== null
+      ) {
+        instance.nextSlide();
+      }
+    });
+  }
+
+  function startSharedTimer(): void {
+    if (prefersReducedMotion) return;
+    stopSharedTimer();
+    const hasVisible = activeSliders.some(
+      (s) => s.isVisible() && s.container.offsetParent !== null,
+    );
+    if (hasVisible) {
+      sharedTimer = setInterval(stepAllProductSliders, INTERVAL_MS);
+    }
+  }
+
+  function stopSharedTimer(): void {
+    if (sharedTimer) {
+      clearInterval(sharedTimer);
+      sharedTimer = null;
+    }
+  }
+
+  const resetSharedTimer = startSharedTimer;
+
+  let cardsObserver: IntersectionObserver | null = null;
+  if ("IntersectionObserver" in window) {
+    cardsObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const inst = activeSliders.find((s) => s.container === entry.target);
+          if (inst) inst.setVisible(entry.isIntersecting);
+        });
+        const anyVisible = activeSliders.some(
+          (s) => s.isVisible() && s.container.offsetParent !== null,
+        );
+        if (anyVisible) {
+          startSharedTimer();
+        } else {
+          stopSharedTimer();
+        }
+      },
+      { threshold: 0.1 },
+    );
+  }
+
+  sliderContainers.forEach((container) => {
+    const track = $(".product-slider-track", container);
+    const dots = $$(".slider-dot", container);
+    const prevBtn = $(".slider-prev", container);
+    const nextBtn = $(".slider-next", container);
+    const counterCurrent = $(".slider-counter-current", container);
+
+    const totalSlides = dots.length;
+    if (!track || totalSlides <= 1) return;
+
+    let currentIndex = 0;
+    let isHovered = false;
+    let isVisible = true;
+
+    const updateDots = (activeIndex: number) => {
+      dots.forEach((dot, idx) => {
+        if (idx === activeIndex) {
+          dot.className =
+            "slider-dot rounded-full transition-all duration-300 focus:outline-none cursor-pointer w-4 h-1.5 bg-gold shadow-sm";
+        } else {
+          dot.className =
+            "slider-dot rounded-full transition-all duration-300 focus:outline-none cursor-pointer w-1.5 h-1.5 bg-white/70 hover:bg-white";
+        }
+      });
+      if (counterCurrent) {
+        counterCurrent.textContent = String(activeIndex + 1);
+      }
+    };
+
+    const goToSlide = (targetIndex: number) => {
+      currentIndex = (targetIndex + totalSlides) % totalSlides;
+      track.style.transform = `translateX(-${currentIndex * 100}%)`;
+      updateDots(currentIndex);
+    };
+
+    const nextSlide = () => goToSlide(currentIndex + 1);
+    const prevSlide = () => goToSlide(currentIndex - 1);
+
+    // Register into shared synchronized controller
+    activeSliders.push({
+      container,
+      isHovered: () => isHovered,
+      isVisible: () => isVisible,
+      setVisible: (v: boolean) => {
+        isVisible = v;
+      },
+      nextSlide,
+    });
+
+    // Hover pause
+    container.addEventListener("mouseenter", () => {
+      isHovered = true;
+    });
+    container.addEventListener("mouseleave", () => {
+      isHovered = false;
+    });
+
+    // Arrow controls
+    prevBtn?.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      prevSlide();
+      resetSharedTimer();
+    });
+
+    nextBtn?.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      nextSlide();
+      resetSharedTimer();
+    });
+
+    // Dot navigation
+    dots.forEach((dot, dotIdx) => {
+      dot.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        goToSlide(dotIdx);
+        resetSharedTimer();
+      });
+    });
+
+    // Touch swipe gestures for mobile
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchMoved = false;
+
+    container.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.touches.length === 1) {
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+          touchMoved = false;
+          isHovered = true;
+        }
+      },
+      { passive: true },
+    );
+
+    container.addEventListener(
+      "touchmove",
+      (e) => {
+        if (e.touches.length === 1) {
+          touchMoved = true;
+        }
+      },
+      { passive: true },
+    );
+
+    container.addEventListener(
+      "touchend",
+      (e) => {
+        if (touchMoved && e.changedTouches.length === 1) {
+          const deltaX = touchStartX - e.changedTouches[0].clientX;
+          const deltaY = touchStartY - e.changedTouches[0].clientY;
+          if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 30) {
+            isCardSwiping = true;
+            setTimeout(() => {
+              isCardSwiping = false;
+            }, 300);
+            if (deltaX > 0) {
+              nextSlide();
+            } else {
+              prevSlide();
+            }
+            resetSharedTimer();
+          }
+        }
+        setTimeout(() => {
+          isHovered = false;
+        }, 1200);
+      },
+      { passive: true },
+    );
+
+    // Track visibility of card in viewport with shared observer
+    cardsObserver?.observe(container);
+  });
+
+  // Start synchronized timer
+  startSharedTimer();
+}
+
+// Global flag to prevent opening lightbox when user is swiping card
+let isCardSwiping = false;
+
+// ── Product Image Lightbox Modal ───────────────────────
+function initProductLightbox(): void {
+  const lightbox = document.getElementById("product-lightbox");
+  if (!lightbox) return;
+
+  const mainImage = lightbox.querySelector<HTMLImageElement>(
+    ".lightbox-main-image",
+  );
+  const prevBtn = lightbox.querySelector<HTMLElement>(".lightbox-prev");
+  const nextBtn = lightbox.querySelector<HTMLElement>(".lightbox-next");
+  const closeBtn = lightbox.querySelector<HTMLElement>(".lightbox-close");
+  const titleEl = lightbox.querySelector<HTMLElement>(".lightbox-title");
+  const categoryEl = lightbox.querySelector<HTMLElement>(".lightbox-category");
+  const badgeEl = lightbox.querySelector<HTMLElement>(".lightbox-badge");
+  const counterEl = lightbox.querySelector<HTMLElement>(".lightbox-counter");
+  const priceEl = lightbox.querySelector<HTMLElement>(".lightbox-price");
+  const sizesEl = lightbox.querySelector<HTMLElement>(".lightbox-sizes");
+  const thumbsContainer = lightbox.querySelector<HTMLElement>(
+    ".lightbox-thumbs",
+  );
+  const orderBtn = lightbox.querySelector<HTMLElement>(".lightbox-order-btn");
+  const stageEl = lightbox.querySelector<HTMLElement>(".lightbox-stage");
+
+  if (!mainImage) return;
+
+  let currentImages: string[] = [];
+  let currentIndex = 0;
+  let currentProductName = "";
+  let currentProductPrice = "";
+  let slideRequestId = 0;
+
+  const showSlide = (index: number) => {
+    if (!currentImages.length) return;
+    currentIndex = (index + currentImages.length) % currentImages.length;
+    const reqId = ++slideRequestId;
+
+    // Smooth transition without scaling bitmap layer on mobile
+    mainImage.style.opacity = "0.2";
+
+    const targetSrc = currentImages[currentIndex];
+    const tempImg = new Image();
+    tempImg.onload = () => {
+      if (reqId !== slideRequestId) return;
+      mainImage.src = targetSrc;
+      requestAnimationFrame(() => {
+        mainImage.style.opacity = "1";
+      });
+    };
+    tempImg.onerror = () => {
+      if (reqId !== slideRequestId) return;
+      mainImage.src = targetSrc;
+      mainImage.style.opacity = "1";
+    };
+    tempImg.src = targetSrc;
+
+    // Counter
+    if (counterEl) {
+      if (currentImages.length <= 1) {
+        counterEl.style.display = "none";
+      } else {
+        counterEl.style.display = "";
+        counterEl.textContent = `${currentIndex + 1} / ${currentImages.length}`;
+      }
+    }
+
+    // Prev / Next arrows visibility
+    if (prevBtn && nextBtn) {
+      if (currentImages.length <= 1) {
+        prevBtn.style.display = "none";
+        nextBtn.style.display = "none";
+      } else {
+        prevBtn.style.display = "";
+        nextBtn.style.display = "";
+      }
+    }
+
+    // Update active thumb
+    if (thumbsContainer) {
+      const thumbs = thumbsContainer.querySelectorAll<HTMLElement>(
+        ".lightbox-thumb-btn",
+      );
+      thumbs.forEach((thumb, idx) => {
+        if (idx === currentIndex) {
+          thumb.className =
+            "lightbox-thumb-btn w-12 h-14 sm:w-14 sm:h-16 rounded-xl overflow-hidden border-2 border-gold ring-2 ring-gold/50 shadow-md flex-shrink-0 transition-all cursor-pointer bg-beige";
+          thumb.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+        } else {
+          thumb.className =
+            "lightbox-thumb-btn w-12 h-14 sm:w-14 sm:h-16 rounded-xl overflow-hidden border-2 border-beige-dark/80 opacity-60 hover:opacity-100 flex-shrink-0 transition-all cursor-pointer bg-beige";
+        }
+      });
+    }
+  };
+
+  const openLightbox = (card: HTMLElement, initialIndex = 0) => {
+    const rawImagesStr = card.dataset.productImages;
+    let images: string[] = [];
+    try {
+      if (rawImagesStr) images = JSON.parse(rawImagesStr);
+    } catch { }
+
+    if (!images.length) {
+      const cardImgs = card.querySelectorAll<HTMLImageElement>("img");
+      images = Array.from(cardImgs)
+        .map((img) => img.src)
+        .filter(Boolean);
+    }
+
+    if (!images.length) return;
+    currentImages = images;
+
+    const pid = card.dataset.productId;
+    let origName = card.dataset.origName || "";
+    let origSizes = card.dataset.origSizes || "";
+
+    if (currentLang === "en" && pid && productTranslationsEn[pid]) {
+      const en = productTranslationsEn[pid];
+      origName = en.name;
+      if (en.sizes) origSizes = en.sizes;
+    }
+
+    currentProductName = origName;
+    currentProductPrice = card.dataset.productPrice || "";
+
+    const catKey = card.dataset.productCategoryKey;
+    const translatedCat =
+      catKey && translations[currentLang]?.[`category.${catKey}`]
+        ? translations[currentLang][`category.${catKey}`]
+        : card.dataset.productCategory || "";
+
+    if (titleEl) titleEl.textContent = origName;
+    if (categoryEl) categoryEl.textContent = translatedCat;
+    if (priceEl) priceEl.textContent = currentProductPrice;
+    if (sizesEl) sizesEl.textContent = origSizes;
+
+    const badge = card.dataset.productBadge;
+    const badgeType = card.dataset.productBadgeType;
+    if (badgeEl) {
+      if (badge) {
+        badgeEl.textContent = translateBadge(badge, currentLang);
+        const baseBadgeClasses =
+          "lightbox-badge inline-flex items-center justify-center text-center whitespace-nowrap flex-shrink-0 leading-none h-[22px] sm:h-[24px] px-2.5 sm:px-3 rounded-full text-[0.55rem] sm:text-[0.58rem] font-bold tracking-[0.12em] uppercase shadow-sm";
+        if (badgeType === "outline") {
+          badgeEl.className = `${baseBadgeClasses} bg-gold/90 text-navy-dark border border-gold-light/60`;
+        } else {
+          badgeEl.className = `${baseBadgeClasses} bg-navy text-white border border-navy/20`;
+        }
+      } else {
+        badgeEl.className = "lightbox-badge hidden";
+      }
+    }
+
+    // Build thumbnail list
+    if (thumbsContainer) {
+      thumbsContainer.innerHTML = "";
+      if (currentImages.length > 1) {
+        currentImages.forEach((imgSrc, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className =
+            "lightbox-thumb-btn w-12 h-14 sm:w-14 sm:h-16 rounded-xl overflow-hidden border-2 border-beige-dark/80 opacity-60 hover:opacity-100 flex-shrink-0 transition-all cursor-pointer bg-beige";
+          btn.setAttribute("aria-label", `Visualizza foto ${idx + 1}`);
+          const thumbImg = document.createElement("img");
+          thumbImg.src = imgSrc;
+          thumbImg.alt = `${origName} miniatura ${idx + 1}`;
+          thumbImg.className = "w-full h-full object-cover pointer-events-none";
+          btn.appendChild(thumbImg);
+
+          btn.addEventListener("click", () => {
+            showSlide(idx);
+          });
+          thumbsContainer.appendChild(btn);
+        });
+        thumbsContainer.style.display = "";
+      } else {
+        thumbsContainer.style.display = "none";
+      }
+    }
+
+    showSlide(initialIndex);
+
+    lightbox.classList.add("is-open");
+    document.body.classList.add("lightbox-open");
+    document.body.style.overflow = "hidden";
+  };
+
+  const closeLightbox = () => {
+    lightbox.classList.remove("is-open");
+    document.body.classList.remove("lightbox-open");
+    document.body.style.overflow = "";
+  };
+
+  // Close handlers
+  closeBtn?.addEventListener("click", closeLightbox);
+  lightbox.addEventListener("click", (e) => {
+    if (e.target === lightbox) closeLightbox();
+  });
+
+  // Prev / Next buttons
+  prevBtn?.addEventListener("click", () => showSlide(currentIndex - 1));
+  nextBtn?.addEventListener("click", () => showSlide(currentIndex + 1));
+
+  // WhatsApp Order button
+  orderBtn?.addEventListener("click", () => {
+    const template =
+      translations[currentLang]?.["wa.order_template"] ||
+      "Salve, Desidero richiedere informazioni su disponibilità e taglie per: {product} {price}, e se è disponibile per la spedizione o per il ritiro in negozio. Grazie!";
+
+    let priceText = currentProductPrice.trim();
+    if (priceText) {
+      const cleanPrice = priceText.replace(/\s*€\s*/g, "").trim();
+      priceText = `(${cleanPrice}€)`;
+    }
+
+    const messageText = template
+      .replace("{product}", currentProductName)
+      .replace("{price}", priceText);
+
+    const msg = encodeURIComponent(messageText);
+    window.open(
+      `https://wa.me/${WHATSAPP}?text=${msg}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  });
+
+  // Keyboard navigation
+  document.addEventListener("keydown", (e) => {
+    if (!lightbox.classList.contains("is-open")) return;
+    if (e.key === "Escape") {
+      closeLightbox();
+    } else if (e.key === "ArrowLeft") {
+      showSlide(currentIndex - 1);
+    } else if (e.key === "ArrowRight") {
+      showSlide(currentIndex + 1);
+    }
+  });
+
+  // Touch swipe in lightbox stage
+  if (stageEl) {
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchMoved = false;
+
+    stageEl.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.touches.length === 1) {
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+          touchMoved = false;
+        }
+      },
+      { passive: true },
+    );
+
+    stageEl.addEventListener(
+      "touchmove",
+      (e) => {
+        if (e.touches.length === 1) {
+          touchMoved = true;
+        }
+      },
+      { passive: true },
+    );
+
+    stageEl.addEventListener(
+      "touchend",
+      (e) => {
+        if (touchMoved && e.changedTouches.length === 1) {
+          const deltaX = touchStartX - e.changedTouches[0].clientX;
+          const deltaY = touchStartY - e.changedTouches[0].clientY;
+          if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 35) {
+            if (deltaX > 0) {
+              showSlide(currentIndex + 1);
+            } else {
+              showSlide(currentIndex - 1);
+            }
+          }
+        }
+      },
+      { passive: true },
+    );
+  }
+
+  // Delegated trigger from card
+  document.addEventListener("click", (e) => {
+    const target = e.target as HTMLElement;
+    // Ignore clicks on internal card slider controls and order button
+    if (
+      target.closest(".slider-prev") ||
+      target.closest(".slider-next") ||
+      target.closest(".slider-dot") ||
+      target.closest("[data-order-product]")
+    ) {
+      return;
+    }
+
+    const trigger = target.closest<HTMLElement>("[data-lightbox-trigger]");
+    if (!trigger) return;
+
+    if (isCardSwiping) return;
+
+    const card = trigger.closest<HTMLElement>(".product-card");
+    if (!card) return;
+
+    // Detect currently visible slide on the card if any
+    const activeDot = card.querySelector<HTMLElement>(".slider-dot.w-4");
+    const initialIndex = activeDot?.dataset.index
+      ? parseInt(activeDot.dataset.index, 10)
+      : 0;
+
+    openLightbox(card, initialIndex);
+  });
+}
+
 // ── Init ───────────────────────────────────────────────
 document.addEventListener("DOMContentLoaded", () => {
   initI18n();
@@ -684,6 +1235,8 @@ document.addEventListener("DOMContentLoaded", () => {
   initProductFilter();
   initOrderButtons();
   initFeaturedScrollPause();
+  initProductSliders();
+  initProductLightbox();
 
   const hero = document.querySelector<HTMLElement>(".hero");
   if (hero) setTimeout(() => hero.classList.add("is-loaded"), 50);

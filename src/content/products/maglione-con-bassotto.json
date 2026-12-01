@@ -1,0 +1,12 @@
+{
+  "name": "Maglione con bassotto",
+  "category": "maglie",
+  "images": [
+    "/images/products/24.webp",
+    "/images/products/26.webp"
+  ],
+  "sizes": "Taglia unica",
+  "price": 19.99,
+  "badge": "Novità",
+  "badgeType": "default"
+}

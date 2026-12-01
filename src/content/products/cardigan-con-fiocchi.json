@@ -1,0 +1,11 @@
+{
+  "name": "Cardigan con fiocchi",
+  "category": "maglie",
+  "images": [
+    "/images/products/21.webp"
+  ],
+  "sizes": "Taglia unica",
+  "price": 30,
+  "badge": "Novità",
+  "badgeType": "default"
+}

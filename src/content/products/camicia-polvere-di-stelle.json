@@ -1,0 +1,11 @@
+{
+  "name": "Camicia polvere di stelle",
+  "category": "top",
+  "images": [
+    "/images/products/22.webp"
+  ],
+  "sizes": "Taglia unica",
+  "price": 39.99,
+  "badge": "Best seller",
+  "badgeType": "outline"
+}

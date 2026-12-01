@@ -1,0 +1,13 @@
+{
+  "name": "Borsa pouch in camoscio",
+  "category": "accessori",
+  "images": [
+    "/images/products/13.webp",
+    "/images/products/11.webp",
+    "/images/products/12.webp",
+    "/images/products/14.webp"
+  ],
+  "price": 29.99,
+  "badge": "Best seller",
+  "badgeType": "outline"
+}

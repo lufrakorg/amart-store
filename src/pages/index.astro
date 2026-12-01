@@ -15,6 +15,7 @@ const featuredProducts = rawProducts
     title="Abbigliamento Donna Salerno | Amart Store – Via dei Mercanti"
     description="Scopri la collezione di abbigliamento donna di Amart Store a Salerno. Capi versatili, spedizioni in 24/48h in tutta Italia. Ordina su WhatsApp."
     activePage="home"
+    preloadImage="/images/boutique/hero-bg.webp"
 >
     <!-- ===== MARQUEE ===== -->
     <div
@@ -271,14 +272,14 @@ const featuredProducts = rawProducts
                             class="text-[0.95rem] leading-[1.85] text-slate-700 font-normal italic relative z-10 pl-6"
                             data-i18n="manifesto.desc"
                         >
-                            "La nostra mission è esaltare la bellezza autentica
+                            La nostra mission è esaltare la bellezza autentica
                             di ogni donna attraverso un abbigliamento che la
                             faccia sentire una vera protagonista: sempre al
                             centro dell'attenzione, ma con innata semplicità ed
                             eleganza. Ci ispiriamo alla libertà e alla luce del
                             mare per creare collezioni capaci di unire lo stile
                             più attuale al comfort del look casual di tutti i
-                            giorni."
+                            giorni.
                         </p>
                     </div>
 
@@ -351,8 +352,8 @@ const featuredProducts = rawProducts
                                     data-i18n="objectives.point3_desc"
                                 >
                                     Proporre un abbigliamento sempre alla moda
-                                    ma versatile, adatto al ritmo della vita
-                                    quotidiana.
+                                    ma versatile, perfettamente adatto al ritmo
+                                    dinamico della vita quotidiana.
                                 </p>
                             </div>
                         </div>
@@ -366,6 +367,7 @@ const featuredProducts = rawProducts
                             src="/images/boutique/exterior.webp"
                             alt="Amart Store Salerno — Negozio Abbigliamento Donna"
                             loading="lazy"
+                            decoding="async"
                             width="600"
                             height="450"
                             class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
@@ -441,8 +443,9 @@ const featuredProducts = rawProducts
                                         class="text-[0.74rem] text-slate-600 leading-[1.55] font-normal"
                                         data-i18n="values.point1_desc"
                                     >
-                                        Bellezza raffinata dove la semplicità è
-                                        la forma più alta di sofisticatezza.
+                                        Crediamo in una bellezza raffinata e mai
+                                        ostentata, dove la semplicità è la forma
+                                        più alta di sofisticatezza.
                                     </p>
                                 </div>
                                 <div class="relative z-10 w-full h-[2px] bg-gradient-to-r from-transparent via-gold to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 mt-3.5"></div>
@@ -477,8 +480,9 @@ const featuredProducts = rawProducts
                                         class="text-[0.74rem] text-slate-600 leading-[1.55] font-normal"
                                         data-i18n="values.point2_desc"
                                     >
-                                        Tessuti e dettagli curati, mantenendo il
-                                        valore d'acquisto alla portata di tutte.
+                                        Ci impegniamo nella ricerca di tessuti e
+                                        dettagli curati, mantenendo il valore
+                                        d'acquisto alla portata di tutte.
                                     </p>
                                 </div>
                                 <div class="relative z-10 w-full h-[2px] bg-gradient-to-r from-transparent via-amber-500 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 mt-3.5"></div>
@@ -517,8 +521,9 @@ const featuredProducts = rawProducts
                                         class="text-[0.74rem] text-slate-600 leading-[1.55] font-normal"
                                         data-i18n="values.point3_desc"
                                     >
-                                        Il mare come radice: freschezza, senso
-                                        di libertà, colori e stile senza tempo.
+                                        Il mare è la nostra radice creativa: da
+                                        esso attingiamo freschezza, senso di
+                                        libertà, colori e uno stile senza tempo.
                                     </p>
                                 </div>
                                 <div class="relative z-10 w-full h-[2px] bg-gradient-to-r from-transparent via-sea to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 mt-3.5"></div>
@@ -583,6 +588,7 @@ const featuredProducts = rawProducts
                         name={p.name}
                         category={p.category}
                         image={p.image}
+                        images={p.images}
                         badge={p.badge}
                         badgeType={p.badgeType}
                         showOrderButton={false}

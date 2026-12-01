@@ -1,0 +1,9 @@
+{
+  "name": "Giacca militare",
+  "category": "giacche",
+  "images": [
+    "/images/products/15.webp"
+  ],
+  "sizes": "Taglia unica",
+  "price": 49.99
+}

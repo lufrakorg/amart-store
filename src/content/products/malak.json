@@ -1,0 +1,14 @@
+{
+  "name": "Pantofole pelose",
+  "category": "accessori",
+  "images": [
+    "/images/products/1.webp",
+    "/images/products/3.webp",
+    "/images/products/2.webp",
+    "/images/products/4.webp"
+  ],
+  "sizes": "36-37, 38-39, 40-41",
+  "price": 14.99,
+  "badge": "Best seller",
+  "badgeType": "outline"
+}

@@ -1,10 +1,89 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import ProductCard from "../components/ProductCard.astro";
-import { getCollection } from "astro:content";
+import { getCollection, getEntry } from "astro:content";
+import fallbackLookbook from "../content/lookbook/lookbook.json";
 
 const rawProducts = await getCollection("products");
 const products = rawProducts.map((p) => ({ id: p.id, ...p.data }));
+
+let lookbook = fallbackLookbook;
+try {
+    const entry = await getEntry("lookbook", "lookbook");
+    if (entry?.data) {
+        lookbook = entry.data;
+    }
+} catch {
+    // fallback to static JSON import
+}
+
+const rawLookItems = lookbook.items || [];
+const lookItems = rawLookItems.map((item: any, i: number) => {
+    let slides: { image: string; title: string }[] = [];
+
+    // The primary/first photo & title of the look
+    const mainSlide = item.image
+        ? {
+              image: item.image,
+              title: item.title || `Look ${(i + 1).toString().padStart(2, "0")}`,
+          }
+        : null;
+
+    const rawSlides = Array.isArray(item.slides) ? item.slides : [];
+
+    if (mainSlide) {
+        // First slide is directly the main photo & title
+        slides.push(mainSlide);
+        // Additional slides without duplicating the main photo
+        for (const s of rawSlides) {
+            if (s && s.image && s.image !== mainSlide.image) {
+                slides.push({
+                    image: s.image,
+                    title: s.title || mainSlide.title,
+                });
+            }
+        }
+    } else if (rawSlides.length > 0) {
+        // If main photo was not provided at root, take from slides
+        for (const s of rawSlides) {
+            if (s && s.image) {
+                slides.push({
+                    image: s.image,
+                    title: s.title || `Look ${(i + 1).toString().padStart(2, "0")}`,
+                });
+            }
+        }
+    }
+
+    return {
+        ...item,
+        num: item.num || (i + 1).toString().padStart(2, "0"),
+        title: slides[0]?.title || item.title || `Look ${(i + 1).toString().padStart(2, "0")}`,
+        image: slides[0]?.image || item.image || "",
+        slides,
+    };
+});
+
+const defaultImages = ["01-verde", "02-blu", "03-fucsia", "04-nero"];
+const gridItems = Array.from({ length: Math.max(4, lookItems.length) }, (_, i) => {
+    const fallbackNum = (i + 1).toString().padStart(2, "0");
+    return lookItems[i] || {
+        num: fallbackNum,
+        title: `Look ${fallbackNum}`,
+        image: `/images/lookbook/${defaultImages[i] || fallbackNum}.webp`,
+        slides: [{ image: `/images/lookbook/${defaultImages[i] || fallbackNum}.webp`, title: `Look ${fallbackNum}` }],
+    };
+});
+const mainGridItems = gridItems.slice(0, 4);
+const extraItems = gridItems.slice(4);
+
+// Grid layout metadata for the 4 main desktop zones
+const gridMeta = [
+    { style: "grid-row:span 2;", delay: "" },       // Zone 1: tall left
+    { style: "", delay: "delay-1" },                  // Zone 2: top center-left
+    { style: "", delay: "delay-2" },                  // Zone 3: top center-right
+    { style: "grid-row:span 2;", delay: "delay-3" },  // Zone 4: tall right
+];
 
 const categories = [
     { label: "Tutti", filter: "tutti", key: "collezione.filter_all" },
@@ -67,7 +146,8 @@ const categories = [
                 id="filter-fade-left"
                 class="filter-fade-left absolute left-0 top-0 bottom-0 w-8 pointer-events-none z-20 opacity-0 transition-opacity duration-300 md:hidden"
                 aria-hidden="true"
-            ></div>
+            >
+            </div>
 
             <!-- Scrollable capsule -->
             <div
@@ -76,17 +156,18 @@ const categories = [
             >
                 <div id="filter-bubble" aria-hidden="true"></div>
 
-                {categories.map((t, i) => (
-                    <button
-                        class={`tab-btn relative z-10 flex-shrink-0 px-4 sm:px-5 py-2 rounded-full font-sans text-[0.72rem] font-bold tracking-[0.08em] uppercase cursor-pointer transition-colors duration-200 min-h-[36px] whitespace-nowrap ${i === 0 ? "active text-white" : "text-slate-600 hover:text-navy"}`}
-                        data-filter={t.filter}
-                        data-i18n={t.key}
-                        role="tab"
-                        aria-selected={i === 0 ? "true" : "false"}
-                    >
-                        <span class="tab-label">{t.label}</span>
-                    </button>
-                ))}
+                {
+                    categories.map((t, i) => (
+                        <button
+                            class={`tab-btn relative z-10 flex-shrink-0 px-4 sm:px-5 py-2 rounded-full font-sans text-[0.72rem] font-bold tracking-[0.08em] uppercase cursor-pointer transition-colors duration-200 min-h-[36px] whitespace-nowrap ${i === 0 ? "active text-white" : "text-slate-600 hover:text-navy"}`}
+                            data-filter={t.filter}
+                            role="tab"
+                            aria-selected={i === 0 ? "true" : "false"}
+                        >
+                            <span class="tab-label" data-i18n={t.key}>{t.label}</span>
+                        </button>
+                    ))
+                }
             </div>
 
             <!-- Right fade overlay (mobile) -->
@@ -94,7 +175,8 @@ const categories = [
                 id="filter-fade-right"
                 class="filter-fade-right absolute right-0 top-0 bottom-0 w-12 pointer-events-none z-20 opacity-100 transition-opacity duration-300 md:hidden"
                 aria-hidden="true"
-            ></div>
+            >
+            </div>
         </div>
     </div>
 
@@ -109,23 +191,26 @@ const categories = [
                 class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6 relative min-h-[320px]"
                 id="products-grid"
             >
-                {products.map((p, i) => (
-                    <div
-                        class={`product-item-wrap fade-in ${i % 4 === 1 ? "delay-1" : i % 4 === 2 ? "delay-2" : i % 4 === 3 ? "delay-3" : ""}`}
-                        data-category={p.category}
-                    >
-                        <ProductCard
-                            id={p.id}
-                            name={p.name}
-                            category={p.category}
-                            image={p.image}
-                            sizes={p.sizes}
-                            price={p.price}
-                            badge={p.badge}
-                            badgeType={p.badgeType}
-                        />
-                    </div>
-                ))}
+                {
+                    products.map((p, i) => (
+                        <div
+                            class={`product-item-wrap fade-in ${i % 4 === 1 ? "delay-1" : i % 4 === 2 ? "delay-2" : i % 4 === 3 ? "delay-3" : ""}`}
+                            data-category={p.category}
+                        >
+                            <ProductCard
+                                id={p.id}
+                                name={p.name}
+                                category={p.category}
+                                image={p.image}
+                                images={p.images}
+                                sizes={p.sizes}
+                                price={p.price}
+                                badge={p.badge}
+                                badgeType={p.badgeType}
+                            />
+                        </div>
+                    ))
+                }
             </div>
         </div>
     </section>
@@ -151,7 +236,7 @@ const categories = [
                         style="font-size:clamp(1.7rem,3.8vw,2.8rem)"
                         data-i18n="lookbook.title"
                     >
-                        Lookbook Amart
+                        Lookbook Amart Store Salerno
                     </h2>
                     <div class="w-7 h-[2px] bg-gold rounded-full mt-3"></div>
                 </div>
@@ -162,9 +247,12 @@ const categories = [
                 >
                     <span data-i18n="lookbook.scroll_hint">Scorri</span>
                     <span class="lookbook-scroll-arrow inline-flex gap-0.5">
-                        <span class="w-1 h-1 rounded-full bg-gold-dark/60"></span>
-                        <span class="w-1 h-1 rounded-full bg-gold-dark/40"></span>
-                        <span class="w-1 h-1 rounded-full bg-gold-dark/20"></span>
+                        <span class="w-1 h-1 rounded-full bg-gold-dark/60"
+                        ></span>
+                        <span class="w-1 h-1 rounded-full bg-gold-dark/40"
+                        ></span>
+                        <span class="w-1 h-1 rounded-full bg-gold-dark/20"
+                        ></span>
                     </span>
                 </div>
             </div>
@@ -177,62 +265,64 @@ const categories = [
         >
             <div class="flex-shrink-0 w-6" aria-hidden="true"></div>
 
-            {[
-                {
-                    src: "/images/lookbook/01-verde.webp",
-                    alt: "Look Amart 1 — Abito verde oliva con ricami",
-                    label: "Eleganza Naturale",
-                    key: "lookbook.look1_title",
-                    num: "01",
-                },
-                {
-                    src: "/images/lookbook/02-blu.webp",
-                    alt: "Look Amart 2 — Abito boho blu con ricami bianchi",
-                    label: "Sogno Mediterraneo",
-                    key: "lookbook.look2_title",
-                    num: "02",
-                },
-                {
-                    src: "/images/lookbook/03-fucsia.webp",
-                    alt: "Look Amart 3 — Abito mini fucsia paisley",
-                    label: "Bohème Paisley",
-                    key: "lookbook.look3_title",
-                    num: "03",
-                },
-                {
-                    src: "/images/lookbook/04-nero.webp",
-                    alt: "Look Amart 4 — Abito maxi nero con ricami etnici",
-                    label: "Spirito Nomade",
-                    key: "lookbook.look4_title",
-                    num: "04",
-                },
-            ].map((item, i) => (
-                <div
-                    class="lookbook-card flex-shrink-0 relative overflow-hidden rounded-2xl group"
-                    style="width:64vw;max-width:270px;height:100vw;max-height:460px"
-                >
-                    <img
-                        src={item.src}
-                        alt={item.alt}
-                        loading="lazy"
-                        class="w-full h-full object-cover object-top transition-transform duration-700 group-active:scale-[1.04]"
-                    />
-                    <div class="absolute inset-0 bg-gradient-to-t from-navy-dark/80 via-navy-dark/10 to-transparent" />
-                    <div class="absolute bottom-0 left-0 right-0 p-4">
-                        <div class="backdrop-blur-sm bg-white/8 border border-white/15 rounded-xl px-3.5 py-2.5">
-                            <p class="text-[0.6rem] font-semibold tracking-[0.22em] uppercase text-gold-light mb-0.5">
-                                Look {item.num}
-                            </p>
-                            <p
-                                class="text-[0.84rem] font-serif font-light text-white leading-snug"
-                                data-i18n={item.key}
-                            >
-                                {item.label}
-                            </p>
+            {
+                lookItems.map((item: any, i: number) => (
+                    <div
+                        class="lookbook-card lookbook-slider-card flex-shrink-0 relative overflow-hidden rounded-2xl group"
+                        style="width:64vw;max-width:270px;height:100vw;max-height:460px"
+                        data-lookbook-slider
+                        data-item-index={i}
+                    >
+                        <div class="lookbook-slides-wrapper">
+                            {item.slides.map((slide: any, sIdx: number) => (
+                                <img
+                                    src={slide.image}
+                                    alt={
+                                        slide.title ||
+                                        `Look ${(i + 1).toString().padStart(2, "0")}`
+                                    }
+                                    loading="lazy"
+                                    decoding="async"
+                                    class={`lookbook-slide-img ${sIdx === 0 ? "opacity-100 z-10" : "opacity-0 z-0"}`}
+                                    data-slide-index={sIdx}
+                                />
+                            ))}
+                        </div>
+
+                        {item.slides.length > 1 && (
+                            <div class="lookbook-slide-indicators absolute top-3.5 right-3.5 z-20 flex items-center gap-1.5 px-2 py-0.5 rounded-full backdrop-blur-md bg-navy-dark/50 border border-white/10 pointer-events-auto">
+                                {item.slides.map((_: any, sIdx: number) => (
+                                    <button
+                                        type="button"
+                                        class={`lookbook-slide-pip rounded-full transition-all duration-300 ${sIdx === 0 ? "w-3.5 h-1 bg-gold active" : "w-1 h-1 bg-white/40"}`}
+                                        data-goto-slide={sIdx}
+                                        aria-label={`Foto ${sIdx + 1} di ${item.slides.length}`}
+                                    />
+                                ))}
+                            </div>
+                        )}
+
+                        <div class="absolute inset-0 bg-gradient-to-t from-navy-dark/85 via-navy-dark/15 to-transparent pointer-events-none z-10" />
+                        <div class="absolute bottom-0 left-0 right-0 p-4 z-20 pointer-events-none">
+                            <div class="backdrop-blur-sm bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5">
+                                <p class="text-[0.6rem] font-semibold tracking-[0.22em] uppercase text-gold-light mb-0.5">
+                                    Look {item.num || (i + 1).toString().padStart(2, "0")}
+                                </p>
+                                <div class="lookbook-desc-slider relative min-h-[1.4em]">
+                                    {item.slides.map((slide: any, sIdx: number) => (
+                                        <p
+                                            class={`text-[0.84rem] font-serif font-light text-white leading-snug lookbook-desc-slide ${sIdx === 0 ? "active" : ""}`}
+                                            data-desc-index={sIdx}
+                                        >
+                                            {slide.title}
+                                        </p>
+                                    ))}
+                                </div>
+                            </div>
                         </div>
                     </div>
-                </div>
-            ))}
+                ))
+            }
 
             <div class="flex-shrink-0 w-6"></div>
         </div>
@@ -243,116 +333,81 @@ const categories = [
             id="lookbook-dots"
             aria-hidden="true"
         >
-            <span class="lookbook-dot w-5 h-[3px] rounded-full bg-navy transition-all duration-300"></span>
-            <span class="lookbook-dot w-2 h-[3px] rounded-full bg-navy/25 transition-all duration-300"></span>
-            <span class="lookbook-dot w-2 h-[3px] rounded-full bg-navy/25 transition-all duration-300"></span>
-            <span class="lookbook-dot w-2 h-[3px] rounded-full bg-navy/25 transition-all duration-300"></span>
+            {
+                lookItems.map((_: any, i: number) => (
+                    <span
+                        class={`lookbook-dot h-[3px] rounded-full transition-all duration-300 ${i === 0 ? "w-5 bg-navy" : "w-2 bg-navy/25"}`}
+                    />
+                ))
+            }
         </div>
 
         <!-- ── DESKTOP: editorial magazine layout ── -->
         <div class="hidden md:block w-full max-w-[1200px] mx-auto px-6">
-            <div style="display:grid;grid-template-columns:2fr 1.1fr 1.1fr 2fr;grid-template-rows:1fr 1fr;gap:10px;height:780px;">
-                <!-- ZONE 1 — tall left portrait (row-span-2) -->
-                <div
-                    class="lookbook-editorial-item fade-in"
-                    style="grid-row:span 2;"
-                >
-                    <div class="lookbook-editorial-inner group">
-                        <img
-                            src="/images/lookbook/01-verde.webp"
-                            alt="Look 01 — Abito verde oliva con ricami"
-                            loading="lazy"
-                        />
-                        <div class="lookbook-editorial-overlay">
-                            <div class="lookbook-editorial-bottom">
-                                <p class="lookbook-editorial-subtitle">
-                                    Look 01
-                                </p>
-                                <h3 class="lookbook-editorial-title">
-                                    <span data-i18n="lookbook.look1_title">
-                                        Eleganza Naturale
-                                    </span>
-                                </h3>
-                                <div class="lookbook-editorial-line"></div>
+            <div
+                style="display:grid;grid-template-columns:2fr 1.1fr 1.1fr 2fr;grid-template-rows:1fr 1fr;gap:10px;height:780px;"
+            >
+                {/* ZONES 1–4: loop over mainGridItems */}
+                {mainGridItems.map((item: any, i: number) => (
+                    <div
+                        class={`lookbook-editorial-item fade-in ${gridMeta[i].delay}`}
+                        style={gridMeta[i].style || undefined}
+                    >
+                        <div class="lookbook-editorial-inner group relative" data-lookbook-slider data-item-index={i}>
+                            <div class="lookbook-slides-wrapper">
+                                {item.slides.map((slide: any, sIdx: number) => (
+                                    <img
+                                        src={slide.image}
+                                        alt={slide.title}
+                                        loading="lazy"
+                                        decoding="async"
+                                        class={`lookbook-slide-img ${sIdx === 0 ? "opacity-100 z-10" : "opacity-0 z-0"}`}
+                                        data-slide-index={sIdx}
+                                    />
+                                ))}
                             </div>
-                        </div>
-                    </div>
-                </div>
 
-                <!-- ZONE 2 — top center-left -->
-                <div class="lookbook-editorial-item fade-in delay-1">
-                    <div class="lookbook-editorial-inner group">
-                        <img
-                            src="/images/lookbook/02-blu.webp"
-                            alt="Look 02 — Abito boho blu con ricami bianchi"
-                            loading="lazy"
-                        />
-                        <div class="lookbook-editorial-overlay">
-                            <div class="lookbook-editorial-bottom">
-                                <p class="lookbook-editorial-subtitle">
-                                    Look 02
-                                </p>
-                                <h3 class="lookbook-editorial-title">
-                                    <span data-i18n="lookbook.look2_title">
-                                        Sogno Mediterraneo
-                                    </span>
-                                </h3>
-                                <div class="lookbook-editorial-line"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                            {item.slides.length > 1 && (
+                                <div class="lookbook-slide-indicators absolute top-4 right-4 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full backdrop-blur-md bg-navy-dark/50 border border-white/10 pointer-events-auto">
+                                    {item.slides.map((_: any, sIdx: number) => (
+                                        <button
+                                            type="button"
+                                            class={`lookbook-slide-pip rounded-full transition-all duration-300 ${sIdx === 0 ? "w-4 h-1.5 bg-gold active" : "w-1.5 h-1.5 bg-white/40 hover:bg-white/70"}`}
+                                            data-goto-slide={sIdx}
+                                            aria-label={`Slide ${sIdx + 1}`}
+                                        />
+                                    ))}
+                                </div>
+                            )}
 
-                <!-- ZONE 3 — top center-right -->
-                <div class="lookbook-editorial-item fade-in delay-2">
-                    <div class="lookbook-editorial-inner group">
-                        <img
-                            src="/images/lookbook/03-fucsia.webp"
-                            alt="Look 03 — Abito mini fucsia paisley"
-                            loading="lazy"
-                        />
-                        <div class="lookbook-editorial-overlay">
-                            <div class="lookbook-editorial-bottom">
-                                <p class="lookbook-editorial-subtitle">
-                                    Look 03
-                                </p>
-                                <h3 class="lookbook-editorial-title">
-                                    <span data-i18n="lookbook.look3_title">
-                                        Bohème Paisley
-                                    </span>
-                                </h3>
-                                <div class="lookbook-editorial-line"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                            {item.slides.length > 1 && (
+                                <div class="lookbook-nav-arrows opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none z-20">
+                                    <button type="button" class="lookbook-prev-btn pointer-events-auto absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-navy/60 backdrop-blur-sm border border-white/20 text-white flex items-center justify-center hover:bg-navy hover:scale-110 transition-all text-sm" aria-label="Foto precedente">‹</button>
+                                    <button type="button" class="lookbook-next-btn pointer-events-auto absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-navy/60 backdrop-blur-sm border border-white/20 text-white flex items-center justify-center hover:bg-navy hover:scale-110 transition-all text-sm" aria-label="Foto successiva">›</button>
+                                </div>
+                            )}
 
-                <!-- ZONE 4 — tall right portrait (row-span-2) -->
-                <div
-                    class="lookbook-editorial-item fade-in delay-3"
-                    style="grid-row:span 2;"
-                >
-                    <div class="lookbook-editorial-inner group">
-                        <img
-                            src="/images/lookbook/04-nero.webp"
-                            alt="Look 04 — Abito maxi nero con ricami etnici"
-                            loading="lazy"
-                        />
-                        <div class="lookbook-editorial-overlay">
-                            <div class="lookbook-editorial-bottom">
-                                <p class="lookbook-editorial-subtitle">
-                                    Look 04
-                                </p>
-                                <h3 class="lookbook-editorial-title">
-                                    <span data-i18n="lookbook.look4_title">
-                                        Spirito Nomade
-                                    </span>
-                                </h3>
-                                <div class="lookbook-editorial-line"></div>
+                            <div class="lookbook-editorial-overlay z-10 pointer-events-none">
+                                <div class="lookbook-editorial-bottom">
+                                    <p class="lookbook-editorial-subtitle">
+                                        Look {item.num}
+                                    </p>
+                                    <div class="lookbook-desc-slider relative min-h-[1.5em]">
+                                        {item.slides.map((slide: any, sIdx: number) => (
+                                            <h3
+                                                class={`lookbook-editorial-title lookbook-desc-slide ${sIdx === 0 ? "active" : ""}`}
+                                                data-desc-index={sIdx}
+                                            >
+                                                <span>{slide.title}</span>
+                                            </h3>
+                                        ))}
+                                    </div>
+                                    <div class="lookbook-editorial-line" />
+                                </div>
                             </div>
                         </div>
                     </div>
-                </div>
+                ))}
 
                 <!-- ZONE 5 — central bottom quote box -->
                 <div
@@ -363,7 +418,7 @@ const categories = [
                         class="lookbook-editorial-text-eyebrow"
                         data-i18n="collezione.header_eyebrow"
                     >
-                        Amart Store Salerno
+                        Catalogo Amart Store Salerno
                     </p>
                     <blockquote
                         class="lookbook-editorial-quote"
@@ -390,6 +445,74 @@ const categories = [
                     </a>
                 </div>
             </div>
+
+            {
+                extraItems.length > 0 && (
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
+                        {extraItems.map((item: any, idx: number) => (
+                            <div class="lookbook-editorial-item fade-in">
+                                <div class="lookbook-editorial-inner group relative overflow-hidden rounded-2xl h-[360px]" data-lookbook-slider data-item-index={idx + 4}>
+                                    <div class="lookbook-slides-wrapper">
+                                        {item.slides.map((slide: any, sIdx: number) => (
+                                            <img
+                                                src={slide.image}
+                                                alt={slide.title}
+                                                loading="lazy"
+                                                decoding="async"
+                                                class={`lookbook-slide-img ${sIdx === 0 ? "opacity-100 z-10" : "opacity-0 z-0"}`}
+                                                data-slide-index={sIdx}
+                                            />
+                                        ))}
+                                    </div>
+
+                                    {item.slides.length > 1 && (
+                                        <div class="lookbook-slide-indicators absolute top-3.5 right-3.5 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full backdrop-blur-md bg-navy-dark/50 border border-white/10 pointer-events-auto">
+                                            {item.slides.map((_: any, sIdx: number) => (
+                                                <button
+                                                    type="button"
+                                                    class={`lookbook-slide-pip rounded-full transition-all duration-300 ${sIdx === 0 ? "w-4 h-1.5 bg-gold active" : "w-1.5 h-1.5 bg-white/40 hover:bg-white/70"}`}
+                                                    data-goto-slide={sIdx}
+                                                    aria-label={`Slide ${sIdx + 1}`}
+                                                />
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {item.slides.length > 1 && (
+                                        <div class="lookbook-nav-arrows opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none z-20">
+                                            <button type="button" class="lookbook-prev-btn pointer-events-auto absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-navy/60 backdrop-blur-sm border border-white/20 text-white flex items-center justify-center hover:bg-navy hover:scale-110 transition-all text-sm" aria-label="Foto precedente">
+                                                ‹
+                                            </button>
+                                            <button type="button" class="lookbook-next-btn pointer-events-auto absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-navy/60 backdrop-blur-sm border border-white/20 text-white flex items-center justify-center hover:bg-navy hover:scale-110 transition-all text-sm" aria-label="Foto successiva">
+                                                ›
+                                            </button>
+                                        </div>
+                                    )}
+
+                                    <div class="lookbook-editorial-overlay z-10 pointer-events-none">
+                                        <div class="lookbook-editorial-bottom">
+                                            <p class="lookbook-editorial-subtitle">
+                                                Look {item.num || `0${idx + 5}`}
+                                            </p>
+                                            <div class="lookbook-desc-slider relative min-h-[1.5em]">
+                                                {item.slides.map((slide: any, sIdx: number) => (
+                                                    <h3
+                                                        class={`lookbook-editorial-title lookbook-desc-slide ${sIdx === 0 ? "active" : ""}`}
+                                                        data-desc-index={sIdx}
+                                                    >
+                                                        <span>{slide.title}</span>
+                                                    </h3>
+                                                ))}
+                                            </div>
+                                            <div class="lookbook-editorial-line" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )
+            }
         </div>
 
         <!-- CTA -->
@@ -407,7 +530,9 @@ const categories = [
                     fill="currentColor"
                     aria-hidden="true"
                 >
-                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"></path>
+                    <path
+                        d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"
+                    ></path>
                 </svg>
                 <span data-i18n="lookbook.instagram_btn">
                     Seguici su Instagram @amartstore_salerno
@@ -489,6 +614,191 @@ const categories = [
                     }
                 });
             });
+        }
+
+        // ── Lookbook Synchronized Multi-slide Controller ──
+        const lookbookSliders = document.querySelectorAll<HTMLElement>("[data-lookbook-slider]");
+        const lookbookSection = document.querySelector<HTMLElement>(".lookbook-section");
+
+        interface SliderController {
+            goToSlide: (idx: number) => void;
+            nextSlide: () => void;
+            prevSlide: () => void;
+        }
+
+        const activeSliders: SliderController[] = [];
+        let sharedTimer: any = null;
+        let isPaused = false;
+        let isVisible = false;
+        const INTERVAL_MS = 2800;
+
+        function stepAllSliders() {
+            activeSliders.forEach((controller) => {
+                controller.nextSlide();
+            });
+        }
+
+        function startSharedTimer() {
+            stopSharedTimer();
+            if (!isPaused && isVisible && activeSliders.length > 0) {
+                sharedTimer = setInterval(stepAllSliders, INTERVAL_MS);
+            }
+        }
+
+        function stopSharedTimer() {
+            if (sharedTimer) {
+                clearInterval(sharedTimer);
+                sharedTimer = null;
+            }
+        }
+
+        const resetSharedTimer = startSharedTimer;
+
+        lookbookSliders.forEach((slider) => {
+            const slidesImgs = slider.querySelectorAll<HTMLElement>(".lookbook-slide-img");
+            const descSlides = slider.querySelectorAll<HTMLElement>(".lookbook-desc-slide");
+            const pips = slider.querySelectorAll<HTMLElement>(".lookbook-slide-pip");
+            const prevBtn = slider.querySelector<HTMLElement>(".lookbook-prev-btn");
+            const nextBtn = slider.querySelector<HTMLElement>(".lookbook-next-btn");
+            const total = slidesImgs.length;
+            if (total <= 1) return;
+
+            let currentIndex = 0;
+
+            function goToSlide(idx: number) {
+                currentIndex = (idx + total) % total;
+                // Update images
+                slidesImgs.forEach((img, i) => {
+                    if (i === currentIndex) {
+                        img.classList.remove("opacity-0", "z-0");
+                        img.classList.add("opacity-100", "z-10");
+                    } else {
+                        img.classList.remove("opacity-100", "z-10");
+                        img.classList.add("opacity-0", "z-0");
+                    }
+                });
+                // Update descriptions
+                descSlides.forEach((desc, i) => {
+                    if (i === currentIndex) {
+                        desc.classList.add("active");
+                    } else {
+                        desc.classList.remove("active");
+                    }
+                });
+                // Update pips (handle both mobile w-3.5/w-1 and desktop w-4/w-1.5)
+                const isMobileCard = slider.classList.contains("lookbook-card");
+                const activeWidth = isMobileCard ? "w-3.5" : "w-4";
+                const inactiveWidth = isMobileCard ? "w-1" : "w-1.5";
+                pips.forEach((pip, i) => {
+                    if (i === currentIndex) {
+                        pip.classList.add(activeWidth, "bg-gold", "active");
+                        pip.classList.remove(inactiveWidth, "w-1.5", "w-1", "bg-white/40");
+                    } else {
+                        pip.classList.remove(activeWidth, "w-4", "w-3.5", "bg-gold", "active");
+                        pip.classList.add(inactiveWidth, "bg-white/40");
+                    }
+                });
+            }
+
+            function nextSlide() {
+                goToSlide(currentIndex + 1);
+            }
+
+            function prevSlide() {
+                goToSlide(currentIndex - 1);
+            }
+
+            // Register controller for synchronized ticks
+            activeSliders.push({ goToSlide, nextSlide, prevSlide });
+
+            // Hover pause for desktop
+            slider.addEventListener("mouseenter", () => {
+                isPaused = true;
+                stopSharedTimer();
+            });
+            slider.addEventListener("mouseleave", () => {
+                isPaused = false;
+                startSharedTimer();
+            });
+
+            // Touch swipe support for mobile
+            let touchStartX = 0;
+            let touchStartY = 0;
+            slider.addEventListener("touchstart", (e) => {
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+                isPaused = true;
+                stopSharedTimer();
+            }, { passive: true });
+
+            slider.addEventListener("touchend", (e) => {
+                const touchEndX = e.changedTouches[0].clientX;
+                const touchEndY = e.changedTouches[0].clientY;
+                const diffX = touchEndX - touchStartX;
+                const diffY = touchEndY - touchStartY;
+                if (Math.abs(diffX) > 35 && Math.abs(diffX) > Math.abs(diffY)) {
+                    if (diffX < 0) nextSlide();
+                    else prevSlide();
+                }
+                isPaused = false;
+                startSharedTimer();
+            }, { passive: true });
+
+            // Button handlers
+            if (nextBtn) {
+                nextBtn.addEventListener("click", (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    nextSlide();
+                    resetSharedTimer();
+                });
+            }
+            if (prevBtn) {
+                prevBtn.addEventListener("click", (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    prevSlide();
+                    resetSharedTimer();
+                });
+            }
+            pips.forEach((pip, i) => {
+                pip.addEventListener("click", (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    goToSlide(i);
+                    resetSharedTimer();
+                });
+            });
+        });
+
+        // Synchronized IntersectionObserver
+        if ("IntersectionObserver" in window && lookbookSection) {
+            let initialTriggered = false;
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        isVisible = true;
+                        if (!initialTriggered) {
+                            initialTriggered = true;
+                            setTimeout(() => {
+                                if (isVisible && !isPaused) {
+                                    stepAllSliders();
+                                    startSharedTimer();
+                                }
+                            }, 1800);
+                        } else {
+                            startSharedTimer();
+                        }
+                    } else {
+                        isVisible = false;
+                        stopSharedTimer();
+                    }
+                });
+            }, { threshold: 0.15 });
+            observer.observe(lookbookSection);
+        } else {
+            isVisible = true;
+            startSharedTimer();
         }
     </script>
 </Layout>

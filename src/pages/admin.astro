@@ -8,11 +8,479 @@
         <title>Content Manager</title>
         <link rel="icon" href="/favicon.ico" />
         <script
+            is:inline
             src="https://cdn.jsdelivr.net/npm/netlify-identity-widget@1.9.1/build/netlify-identity-widget.min.js"
         ></script>
     </head>
     <body>
-        <script src="https://unpkg.com/decap-cms@^3.1.2/dist/decap-cms.js"
+        <script
+            is:inline
+            src="https://unpkg.com/decap-cms@^3.1.2/dist/decap-cms.js"
         ></script>
+        <script is:inline>
+            // Register locale override when CMS is loaded
+            window.addEventListener("DOMContentLoaded", () => {
+                if (window.CMS) {
+                    try {
+                        window.CMS.registerLocale("it", {
+                            editor: {
+                                editorControlPane: {
+                                    widget: {
+                                        list: {
+                                            add: "+ Aggiungi %{item}",
+                                        },
+                                    },
+                                },
+                            },
+                        });
+                    } catch (e) {
+                        // ignore if registerLocale fails or already registered
+                    }
+                }
+            });
+
+            // Register Custom Product Preview Template matching ProductCard.astro
+            const initProductPreview = () => {
+                if (!window.CMS || !window.createClass || !window.h) return;
+
+                try {
+                    window.CMS.registerPreviewStyle("/admin/preview.css");
+                } catch (err) {
+                    console.warn("Could not register preview style:", err);
+                }
+
+                const h = window.h;
+                const extractCardImages = (entry, getAsset) => {
+                    const rawImages = entry.getIn(["data", "images"]);
+                    let imagesList = [];
+                    if (rawImages) {
+                        if (typeof rawImages.toJS === "function") {
+                            imagesList = rawImages.toJS();
+                        } else if (Array.isArray(rawImages)) {
+                            imagesList = rawImages;
+                        } else if (typeof rawImages === "string") {
+                            imagesList = [rawImages];
+                        }
+                    }
+                    return imagesList
+                        .map((item) => {
+                            if (!item) return "";
+                            const path =
+                                typeof item === "object" && item && item.image
+                                    ? item.image
+                                    : item;
+                            if (!path || typeof path !== "string") return "";
+                            const asset = getAsset ? getAsset(path) : null;
+                            return asset ? asset.toString() : path;
+                        })
+                        .filter((src) => Boolean(src && src.trim()));
+                };
+
+                const ProductPreview = window.createClass({
+                    getInitialState: function () {
+                        return { currentIdx: 0, isHovered: false };
+                    },
+                    componentDidMount: function () {
+                        this.startTimer();
+                    },
+                    componentWillUnmount: function () {
+                        this.stopTimer();
+                    },
+                    componentDidUpdate: function (prevProps, prevState) {
+                        if (prevState.isHovered !== this.state.isHovered) {
+                            if (this.state.isHovered) {
+                                this.stopTimer();
+                            } else {
+                                this.startTimer();
+                            }
+                        }
+                    },
+                    startTimer: function () {
+                        this.stopTimer();
+                        const self = this;
+                        this.timer = setInterval(function () {
+                            if (self.state.isHovered) return;
+                            const count = extractCardImages(
+                                self.props.entry,
+                                self.props.getAsset,
+                            ).length;
+                            if (count > 1) {
+                                self.setState(function (prevState) {
+                                    return {
+                                        currentIdx:
+                                            (prevState.currentIdx + 1) % count,
+                                    };
+                                });
+                            }
+                        }, 3200);
+                    },
+                    stopTimer: function () {
+                        if (this.timer) {
+                            clearInterval(this.timer);
+                            this.timer = null;
+                        }
+                    },
+                    render: function () {
+                        const entry = this.props.entry;
+                        const getAsset = this.props.getAsset;
+
+                        const name =
+                            entry.getIn(["data", "name"]) ||
+                            "Nome del Prodotto";
+                        const category =
+                            entry.getIn(["data", "category"]) || "abiti";
+                        const sizes = entry.getIn(["data", "sizes"]) || "";
+                        const price = entry.getIn(["data", "price"]);
+                        const badge = entry.getIn(["data", "badge"]) || "";
+                        const badgeType =
+                            entry.getIn(["data", "badgeType"]) || "default";
+
+                        // Process images
+                        const cardImages = extractCardImages(entry, getAsset);
+
+                        const hasMultiple = cardImages.length > 1;
+                        let currentIdx = this.state.currentIdx || 0;
+                        if (currentIdx >= cardImages.length) {
+                            currentIdx = 0;
+                        }
+                        const currentImage =
+                            cardImages[currentIdx] ||
+                            "/images/boutique/hero-bg.webp";
+
+                        const categoryLabelMap = {
+                            abiti: "Abbigliamento",
+                            maglie: "Maglie",
+                            top: "Top",
+                            pantaloni: "Pantaloni",
+                            giacche: "Giacche",
+                            accessori: "Accessori",
+                        };
+                        const categoryLabel =
+                            categoryLabelMap[category] ||
+                            String(category).toUpperCase();
+
+                        const self = this;
+                        const prevPhoto = (e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            self.setState({
+                                currentIdx:
+                                    (currentIdx - 1 + cardImages.length) %
+                                    cardImages.length,
+                            });
+                        };
+                        const nextPhoto = (e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            self.setState({
+                                currentIdx:
+                                    (currentIdx + 1) % cardImages.length,
+                            });
+                        };
+                        const setPhoto = (idx) => (e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            self.setState({ currentIdx: idx });
+                        };
+
+                        // 1. Badge Top-Left
+                        const badgeEl = badge
+                            ? h(
+                                  "div",
+                                  { className: "product-badge-wrap" },
+                                  h(
+                                      "span",
+                                      {
+                                          className:
+                                              "product-badge " +
+                                              (badgeType === "outline"
+                                                  ? "badge-outline"
+                                                  : "badge-default"),
+                                      },
+                                      badge,
+                                  ),
+                              )
+                            : null;
+
+                        // 2. Image and controls
+                        const imageChildren = [
+                            h("img", {
+                                key: "img-" + currentIdx,
+                                src: currentImage,
+                                alt: name,
+                                className: "product-image",
+                            }),
+                        ];
+
+                        if (hasMultiple) {
+                            // Photo counter
+                            imageChildren.push(
+                                h(
+                                    "div",
+                                    {
+                                        key: "counter",
+                                        className: "slider-photo-counter",
+                                    },
+                                    h(
+                                        "span",
+                                        { className: "current" },
+                                        currentIdx + 1,
+                                    ),
+                                    h("span", { className: "divider" }, "/"),
+                                    h(
+                                        "span",
+                                        { className: "total" },
+                                        cardImages.length,
+                                    ),
+                                ),
+                            );
+
+                            // Arrows
+                            imageChildren.push(
+                                h(
+                                    "button",
+                                    {
+                                        key: "prev",
+                                        type: "button",
+                                        className: "slider-arrow prev",
+                                        onClick: prevPhoto,
+                                        title: "Foto precedente",
+                                    },
+                                    "‹",
+                                ),
+                            );
+                            imageChildren.push(
+                                h(
+                                    "button",
+                                    {
+                                        key: "next",
+                                        type: "button",
+                                        className: "slider-arrow next",
+                                        onClick: nextPhoto,
+                                        title: "Foto successiva",
+                                    },
+                                    "›",
+                                ),
+                            );
+
+                            // Dots
+                            const dots = cardImages.map((_, idx) =>
+                                h("button", {
+                                    key: "dot-" + idx,
+                                    type: "button",
+                                    className:
+                                        "slider-dot" +
+                                        (idx === currentIdx ? " active" : ""),
+                                    onClick: setPhoto(idx),
+                                    title: "Vai alla foto " + (idx + 1),
+                                }),
+                            );
+                            imageChildren.push(
+                                h(
+                                    "div",
+                                    { key: "dots", className: "slider-dots" },
+                                    dots,
+                                ),
+                            );
+                        }
+
+                        const imageContainerEl = h(
+                            "div",
+                            { className: "product-image-container" },
+                            imageChildren,
+                        );
+
+                        // 3. Info Section
+                        const topInfoChildren = [
+                            h(
+                                "p",
+                                {
+                                    key: "cat",
+                                    className: "product-category-label",
+                                },
+                                h("span", { className: "cat-dot" }),
+                                categoryLabel,
+                            ),
+                            h(
+                                "h3",
+                                { key: "name", className: "product-name" },
+                                name,
+                            ),
+                        ];
+
+                        if (sizes && sizes.trim()) {
+                            topInfoChildren.push(
+                                h(
+                                    "p",
+                                    {
+                                        key: "sizes",
+                                        className: "product-sizes",
+                                    },
+                                    sizes,
+                                ),
+                            );
+                        }
+
+                        const bottomInfoChildren = [];
+
+                        if (
+                            price !== undefined &&
+                            price !== null &&
+                            price !== ""
+                        ) {
+                            bottomInfoChildren.push(
+                                h(
+                                    "div",
+                                    {
+                                        key: "price",
+                                        className: "product-price-row",
+                                    },
+                                    h(
+                                        "span",
+                                        { className: "price-label" },
+                                        "Prezzo",
+                                    ),
+                                    h(
+                                        "p",
+                                        { className: "price-value" },
+                                        price + " €",
+                                    ),
+                                ),
+                            );
+                        }
+
+                        // WhatsApp order button
+                        bottomInfoChildren.push(
+                            h(
+                                "button",
+                                {
+                                    key: "btn",
+                                    type: "button",
+                                    className: "product-order-btn",
+                                },
+                                h(
+                                    "svg",
+                                    { viewBox: "0 0 24 24" },
+                                    h("path", {
+                                        d: "M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z",
+                                    }),
+                                ),
+                                h("span", null, "Ordina su WhatsApp"),
+                            ),
+                        );
+
+                        const infoContainerEl = h(
+                            "div",
+                            { className: "product-info" },
+                            [
+                                h("div", { key: "top-info" }, topInfoChildren),
+                                h(
+                                    "div",
+                                    { key: "bottom-info" },
+                                    bottomInfoChildren,
+                                ),
+                            ],
+                        );
+
+                        // Card
+                        const cardEl = h(
+                            "article",
+                            {
+                                className: "product-card",
+                                onMouseEnter: () =>
+                                    self.setState({ isHovered: true }),
+                                onMouseLeave: () =>
+                                    self.setState({ isHovered: false }),
+                            },
+                            [badgeEl, imageContainerEl, infoContainerEl],
+                        );
+
+                        return h("div", { className: "preview-wrapper" }, [
+                            cardEl,
+                        ]);
+                    },
+                });
+
+                try {
+                    window.CMS.registerPreviewTemplate(
+                        "products",
+                        ProductPreview,
+                    );
+                } catch (e) {
+                    console.warn(
+                        "Could not register product preview template:",
+                        e,
+                    );
+                }
+            };
+
+            if (window.CMS) {
+                initProductPreview();
+            } else {
+                window.addEventListener("DOMContentLoaded", initProductPreview);
+            }
+
+            // MutationObserver to ensure the button always displays "+ Aggiungi foto"
+            // and cleans up any "(optional)" / "(opzionale)" from the Foto label
+            const formatFotoSection = () => {
+                // Ensure buttons say "+ Aggiungi foto"
+                const buttons = document.querySelectorAll("button");
+                buttons.forEach((btn) => {
+                    const text = btn.textContent ? btn.textContent.trim() : "";
+                    if (
+                        /^(\+?\s*add\s*foto|\+?\s*aggiungi\s*foto)$/i.test(text)
+                    ) {
+                        if (btn.textContent.trim() !== "+ Aggiungi foto") {
+                            btn.textContent = "+ Aggiungi foto";
+                        }
+                    }
+                });
+
+                // Ensure Foto label does not show (optional) / (opzionale)
+                const labels = document.querySelectorAll("label");
+                labels.forEach((label) => {
+                    const text = label.textContent
+                        ? label.textContent.trim()
+                        : "";
+                    if (/^foto\s*\((optional|opzionale)\)$/i.test(text)) {
+                        label.childNodes.forEach((node) => {
+                            if (
+                                node.nodeType === Node.TEXT_NODE &&
+                                /\((optional|opzionale)\)/i.test(
+                                    node.textContent || "",
+                                )
+                            ) {
+                                node.textContent = node.textContent.replace(
+                                    /\s*\((optional|opzionale)\)/i,
+                                    "",
+                                );
+                            }
+                        });
+                    }
+                });
+            };
+
+            const observer = new MutationObserver(() => {
+                formatFotoSection();
+            });
+
+            if (document.body) {
+                observer.observe(document.body, {
+                    childList: true,
+                    subtree: true,
+                    characterData: true,
+                });
+            } else {
+                window.addEventListener("DOMContentLoaded", () => {
+                    observer.observe(document.body, {
+                        childList: true,
+                        subtree: true,
+                        characterData: true,
+                    });
+                });
+            }
+
+            window.addEventListener("DOMContentLoaded", formatFotoSection);
+        </script>
     </body>
 </html>

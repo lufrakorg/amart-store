@@ -6,4 +6,9 @@ export default defineConfig({
   trailingSlash: "never",
   integrations: [tailwind()],
   output: "static",
+  compressHTML: true,
+
+  // server: {
+  //   allowedHosts: ["passive-poser-graduate.ngrok-free.dev"],
+  // }
 });
